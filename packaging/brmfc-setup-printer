@@ -1,0 +1,106 @@
+#!/bin/sh
+# brmfc-setup-printer - create or remove the CUPS queue for a Brother
+# MFC-L2700DN that uses the brmfc driver.
+#
+#   brmfc-setup-printer            create a queue if the printer is connected
+#                                  and no queue for it exists yet; bring the
+#                                  PPD of existing brmfc queues up to date and
+#                                  ask the printer for its status (toner etc.)
+#   brmfc-setup-printer --remove   delete every queue that uses the brmfc PPD
+#   -q / --quiet                   no messages
+#
+# Run as root (the RPM calls it from %post and %preun). Printers plugged in
+# later are set up automatically by system-config-printer-udev, which finds
+# this driver through the PPD's 1284DeviceID.
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+QUEUE=Brother_MFC_L2700DN
+MODEL_RE='MFC-L2700DN'
+PPD_NAME='brmfcl27.ppd'
+PPD_MARK='brmfc'
+
+mode=add
+quiet=0
+for a in "$@"; do
+    case $a in
+        --remove) mode=remove ;;
+        -q|--quiet) quiet=1 ;;
+        -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    esac
+done
+
+say() { [ "$quiet" = 1 ] || echo "brmfc: $*"; }
+
+command -v lpadmin >/dev/null 2>&1 || { say "lpadmin not found (cups-client missing)"; exit 0; }
+if ! lpstat -r 2>/dev/null | grep -q "is running"; then
+    say "CUPS is not running; nothing to do"
+    exit 0
+fi
+
+if [ "$mode" = remove ]; then
+    # every queue whose PPD came from this driver
+    for ppd in /etc/cups/ppd/*.ppd; do
+        [ -f "$ppd" ] || continue
+        if grep -q "^\*NickName:.*$PPD_MARK" "$ppd"; then
+            q=$(basename "$ppd" .ppd)
+            lpadmin -x "$q" 2>/dev/null && say "removed print queue $q"
+        fi
+    done
+    exit 0
+fi
+
+ppd=$(lpinfo -m 2>/dev/null | awk -v n="$PPD_NAME" 'index($1, n) {print $1; exit}')
+if [ -z "$ppd" ]; then
+    say "driver PPD not known to CUPS yet"
+    exit 0
+fi
+new_nick=$(lpinfo -m 2>/dev/null | awk -v n="$PPD_NAME" 'index($1, n) {$1=""; sub(/^ /, ""); print; exit}')
+
+# queues already using this driver
+brmfc_queues() {
+    for f in /etc/cups/ppd/*.ppd; do
+        [ -f "$f" ] && grep -q "^\*NickName:.*$PPD_MARK" "$f" && basename "$f" .ppd
+    done
+}
+
+# ask the printer for its status ("Refresh supply levels"): toner/paper/cover
+report_levels() {
+    cmd=$(mktemp) || return
+    printf '#CUPS-COMMAND\nReportLevels\n' > "$cmd"
+    lp -d "$1" -t "brmfc status" "$cmd" >/dev/null 2>&1
+    rm -f "$cmd"
+}
+
+# after a driver update: give existing queues the new PPD (keeps their defaults)
+for q in $(brmfc_queues); do
+    if ! grep -qF "*NickName: \"$new_nick\"" "/etc/cups/ppd/$q.ppd"; then
+        lpadmin -p "$q" -m "$ppd" 2>/dev/null && say "updated driver of print queue $q"
+    fi
+done
+
+uri=$(lpinfo --include-schemes usb -v 2>/dev/null | awk -v m="$MODEL_RE" 'index($2, m) {print $2; exit}')
+if [ -z "$uri" ]; then
+    say "printer not connected; it will be set up when it is plugged in"
+    exit 0
+fi
+
+if lpstat -v 2>/dev/null | grep -qF "$uri"; then
+    say "a print queue for $uri already exists"
+    for q in $(brmfc_queues); do
+        lpstat -v "$q" 2>/dev/null | grep -qF "$uri" && report_levels "$q"
+    done
+    exit 0
+fi
+
+if lpadmin -p "$QUEUE" -E -v "$uri" -m "$ppd" -D "Brother MFC-L2700DN" -L "USB" \
+        -o printer-is-shared=false 2>/dev/null; then
+    say "created print queue $QUEUE ($uri)"
+    report_levels "$QUEUE"
+    if ! lpstat -d 2>/dev/null | grep -q "system default destination:"; then
+        lpadmin -d "$QUEUE" 2>/dev/null && say "$QUEUE is now the default printer"
+    fi
+else
+    say "lpadmin failed; add the printer in the printer settings instead"
+fi
+exit 0

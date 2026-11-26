@@ -1,0 +1,7 @@
+# Give the logged-in user access to the Brother MFC-L2700DN scanner
+# (systemd's 70-uaccess.rules turns libsane_matched into a uaccess ACL).
+ACTION!="add", GOTO="brmfc_end"
+SUBSYSTEM!="usb", GOTO="brmfc_end"
+ENV{DEVTYPE}!="usb_device", GOTO="brmfc_end"
+ATTR{idVendor}=="04f9", ATTR{idProduct}=="03bc", ENV{libsane_matched}="yes"
+LABEL="brmfc_end"

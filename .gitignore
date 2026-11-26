@@ -1,0 +1,14 @@
+# build output
+build/
+dist/
+*.o
+*.so
+*.so.*
+__pycache__/
+
+# editor / local
+compile_flags.txt
+.tmp/
+
+# Brother's proprietary packages (analysis input only, not redistributable)
+official-drivers/

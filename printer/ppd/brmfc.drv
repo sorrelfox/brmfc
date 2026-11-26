@@ -1,0 +1,78 @@
+// brmfc.drv - PPD source (compile with ppdc) for the brmfc printer driver.
+// Brother MFC-L2700DN, Brother's host-based raster language (HBP).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include <font.defs>
+#include <media.defs>
+
+#media "4x6/4 x 6 in" 288 432
+
+Manufacturer "Brother"
+Version "1.2.1"
+Copyright "brmfc - open-source driver for the Brother MFC-L2700DN"
+Copyright "SPDX-License-Identifier: GPL-2.0-or-later"
+DriverType custom
+ManualCopies Yes
+ColorDevice No
+Throughput 26
+Filter application/vnd.cups-raster 0 rastertobrmfc
+// "Refresh supply levels": status query over the USB back channel
+Filter application/vnd.cups-command 0 commandtobrmfc
+Attribute "cupsCommands" "" "ReportLevels"
+
+// Brother's driver: 12 pt on every side (the printer drops ~4 mm at each edge)
+HWMargins 12 12 12 12
+
+*ColorModel Gray/Grayscale k chunky 0
+*Resolution k 1 0 0 0 "600dpi/600 dpi"
+Resolution k 1 0 0 0 "300dpi/300 dpi (draft)"
+Resolution k 1 0 0 0 "1200dpi/1200 dpi (HQ1200)"
+
+*MediaSize A4
+MediaSize Letter
+MediaSize Legal
+MediaSize Executive
+MediaSize FanFoldGermanLegal
+MediaSize A5
+MediaSize A6
+MediaSize ISOB5
+MediaSize B5
+MediaSize ISOB6
+MediaSize B6
+MediaSize Env10
+MediaSize EnvMonarch
+MediaSize EnvDL
+MediaSize EnvC5
+MediaSize 4x6
+MediaSize Postcard
+
+Duplex normal
+
+// MediaPosition, read by rastertobrmfc
+*InputSlot 0 "Tray1/Tray 1"
+InputSlot 1 "Manual/Manual Feed Slot"
+InputSlot 2 "Auto/Automatically Select"
+
+// cupsMediaType, read by rastertobrmfc (see hbp_media)
+*MediaType 0 "Plain/Plain Paper"
+MediaType 1 "Thin/Thin Paper"
+MediaType 2 "Thick/Thick Paper"
+MediaType 3 "Thicker/Thicker Paper"
+MediaType 4 "Bond/Bond Paper"
+MediaType 5 "Transparency/Transparency"
+MediaType 6 "Envelope/Envelopes"
+MediaType 7 "EnvThick/Envelopes (Thick)"
+MediaType 8 "EnvThin/Envelopes (Thin)"
+MediaType 9 "Recycled/Recycled Paper"
+
+Option "TonerSaveMode/Toner Save" PickOne AnySetup 10
+  *Choice "Off/Off" "<</cupsInteger0 0>>setpagedevice"
+  Choice "On/On" "<</cupsInteger0 1>>setpagedevice"
+
+{
+  ModelName "MFC-L2700DN"
+  PCFileName "brmfcl27.ppd"
+  Attribute "NickName" "" "Brother MFC-L2700DN, brmfc 1.2.1"
+  Attribute "Product" "" "(Brother MFC-L2700DN series)"
+  Attribute "1284DeviceID" "" "MFG:Brother;CMD:PJL,HBP,URF;MDL:MFC-L2700DN series;CLS:PRINTER;"
+}

@@ -1,0 +1,182 @@
+/*
+ * sane.h - SANE 1.0 application/backend interface.
+ *
+ * Written for the brmfc driver from the published "SANE Standard Version
+ * 1.0" (https://sane-project.gitlab.io/standard/). Only the public API that a
+ * backend needs is declared here, with the values fixed by the standard, so
+ * the driver can be built without the sane-backends development package.
+ * If <sane/sane.h> from sane-backends is preferred, build with
+ * SANE_INCLUDE=/usr/include (see the Makefile).
+ */
+#ifndef SANE_H
+#define SANE_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define SANE_CURRENT_MAJOR 1
+#define SANE_CURRENT_MINOR 0
+
+#define SANE_VERSION_CODE(major, minor, build)        \
+    ((((SANE_Word)(major) & 0xff) << 24) |             \
+     (((SANE_Word)(minor) & 0xff) << 16) |             \
+     (((SANE_Word)(build) & 0xffff) << 0))
+
+#define SANE_VERSION_MAJOR(code) ((((SANE_Word)(code)) >> 24) & 0xff)
+#define SANE_VERSION_MINOR(code) ((((SANE_Word)(code)) >> 16) & 0xff)
+#define SANE_VERSION_BUILD(code) ((((SANE_Word)(code)) >> 0) & 0xffff)
+
+#define SANE_FALSE 0
+#define SANE_TRUE 1
+
+typedef unsigned char SANE_Byte;
+typedef int SANE_Word;
+typedef SANE_Word SANE_Bool;
+typedef SANE_Word SANE_Int;
+typedef char SANE_Char;
+typedef SANE_Char *SANE_String;
+typedef const SANE_Char *SANE_String_Const;
+typedef void *SANE_Handle;
+typedef SANE_Word SANE_Fixed;
+
+#define SANE_FIXED_SCALE_SHIFT 16
+#define SANE_FIX(v) ((SANE_Word)((v) * (1 << SANE_FIXED_SCALE_SHIFT)))
+#define SANE_UNFIX(v) ((double)(v) / (1 << SANE_FIXED_SCALE_SHIFT))
+
+typedef enum {
+    SANE_STATUS_GOOD = 0,
+    SANE_STATUS_UNSUPPORTED,
+    SANE_STATUS_CANCELLED,
+    SANE_STATUS_DEVICE_BUSY,
+    SANE_STATUS_INVAL,
+    SANE_STATUS_EOF,
+    SANE_STATUS_JAMMED,
+    SANE_STATUS_NO_DOCS,
+    SANE_STATUS_COVER_OPEN,
+    SANE_STATUS_IO_ERROR,
+    SANE_STATUS_NO_MEM,
+    SANE_STATUS_ACCESS_DENIED
+} SANE_Status;
+
+typedef enum {
+    SANE_TYPE_BOOL = 0,
+    SANE_TYPE_INT,
+    SANE_TYPE_FIXED,
+    SANE_TYPE_STRING,
+    SANE_TYPE_BUTTON,
+    SANE_TYPE_GROUP
+} SANE_Value_Type;
+
+typedef enum {
+    SANE_UNIT_NONE = 0,
+    SANE_UNIT_PIXEL,
+    SANE_UNIT_BIT,
+    SANE_UNIT_MM,
+    SANE_UNIT_DPI,
+    SANE_UNIT_PERCENT,
+    SANE_UNIT_MICROSECOND
+} SANE_Unit;
+
+typedef struct {
+    SANE_String_Const name;
+    SANE_String_Const vendor;
+    SANE_String_Const model;
+    SANE_String_Const type;
+} SANE_Device;
+
+#define SANE_CAP_SOFT_SELECT (1 << 0)
+#define SANE_CAP_HARD_SELECT (1 << 1)
+#define SANE_CAP_SOFT_DETECT (1 << 2)
+#define SANE_CAP_EMULATED (1 << 3)
+#define SANE_CAP_AUTOMATIC (1 << 4)
+#define SANE_CAP_INACTIVE (1 << 5)
+#define SANE_CAP_ADVANCED (1 << 6)
+
+#define SANE_OPTION_IS_ACTIVE(cap) (((cap) & SANE_CAP_INACTIVE) == 0)
+#define SANE_OPTION_IS_SETTABLE(cap) (((cap) & SANE_CAP_SOFT_SELECT) != 0)
+
+#define SANE_INFO_INEXACT (1 << 0)
+#define SANE_INFO_RELOAD_OPTIONS (1 << 1)
+#define SANE_INFO_RELOAD_PARAMS (1 << 2)
+
+typedef enum {
+    SANE_CONSTRAINT_NONE = 0,
+    SANE_CONSTRAINT_RANGE,
+    SANE_CONSTRAINT_WORD_LIST,
+    SANE_CONSTRAINT_STRING_LIST
+} SANE_Constraint_Type;
+
+typedef struct {
+    SANE_Word min;
+    SANE_Word max;
+    SANE_Word quant;
+} SANE_Range;
+
+typedef struct {
+    SANE_String_Const name;
+    SANE_String_Const title;
+    SANE_String_Const desc;
+    SANE_Value_Type type;
+    SANE_Unit unit;
+    SANE_Int size;
+    SANE_Int cap;
+    SANE_Constraint_Type constraint_type;
+    union {
+        const SANE_String_Const *string_list;
+        const SANE_Word *word_list;
+        const SANE_Range *range;
+    } constraint;
+} SANE_Option_Descriptor;
+
+typedef enum {
+    SANE_ACTION_GET_VALUE = 0,
+    SANE_ACTION_SET_VALUE,
+    SANE_ACTION_SET_AUTO
+} SANE_Action;
+
+typedef enum {
+    SANE_FRAME_GRAY,
+    SANE_FRAME_RGB,
+    SANE_FRAME_RED,
+    SANE_FRAME_GREEN,
+    SANE_FRAME_BLUE
+} SANE_Frame;
+
+typedef struct {
+    SANE_Frame format;
+    SANE_Bool last_frame;
+    SANE_Int bytes_per_line;
+    SANE_Int pixels_per_line;
+    SANE_Int lines;
+    SANE_Int depth;
+} SANE_Parameters;
+
+#define SANE_MAX_USERNAME_LEN 128
+#define SANE_MAX_PASSWORD_LEN 128
+
+typedef void (*SANE_Auth_Callback)(SANE_String_Const resource, SANE_Char *username,
+                                   SANE_Char *password);
+
+/* Well-known option names and values (SANE standard, section 4.5). */
+#define SANE_NAME_NUM_OPTIONS ""
+#define SANE_NAME_SCAN_MODE "mode"
+#define SANE_NAME_SCAN_SOURCE "source"
+#define SANE_NAME_SCAN_RESOLUTION "resolution"
+#define SANE_NAME_BRIGHTNESS "brightness"
+#define SANE_NAME_CONTRAST "contrast"
+#define SANE_NAME_SCAN_TL_X "tl-x"
+#define SANE_NAME_SCAN_TL_Y "tl-y"
+#define SANE_NAME_SCAN_BR_X "br-x"
+#define SANE_NAME_SCAN_BR_Y "br-y"
+
+#define SANE_VALUE_SCAN_MODE_COLOR "Color"
+#define SANE_VALUE_SCAN_MODE_GRAY "Gray"
+#define SANE_VALUE_SCAN_MODE_HALFTONE "Halftone"
+#define SANE_VALUE_SCAN_MODE_LINEART "Lineart"
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SANE_H */
